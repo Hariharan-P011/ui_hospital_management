@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Hospital Management System</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root{
+    --bg:#ffffff;
+    --panel:#f7f8fa;
+    --border:#e3e6ea;
+    --text:#1c1f24;
+    --muted:#6b7280;
+    --accent:#2563eb;
+    --accent-hover:#1d4ed8;
+    --danger:#dc2626;
+    --danger-bg:#fee2e2;
+    --ok:#16a34a;
+    --ok-bg:#dcfce7;
+    --warn:#d97706;
+    --warn-bg:#fef3c7;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg);
+    color:var(--text);
+  }
+  .app{min-height:100vh;display:flex;flex-direction:column;}
+  header{
+    padding:16px 28px;
+    border-bottom:1px solid var(--border);
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  header h1{font-size:18px;margin:0;font-weight:600;}
+  header .who{font-size:13px;color:var(--muted);}
+  main{flex:1;padding:28px;max-width:1000px;margin:0 auto;width:100%;}
+  .login-wrap{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;
+  }
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:24px;
+    margin-bottom:20px;
+  }
+  .login-card{width:340px;}
+  .login-card h2{margin-top:0;font-size:20px;}
+  label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px;margin-top:12px;}
+  input, select, textarea{
+    width:100%;padding:9px 10px;border:1px solid var(--border);border-radius:6px;
+    font-size:14px;background:#fff;color:var(--text);
+  }
+  textarea{resize:vertical;min-height:60px;}
+  button{
+    cursor:pointer;border:none;border-radius:6px;padding:9px 16px;font-size:14px;font-weight:500;
+    background:var(--accent);color:#fff;margin-top:14px;
+  }
+  button:hover{background:var(--accent-hover);}
+  button.secondary{background:#fff;color:var(--text);border:1px solid var(--border);}
+  button.secondary:hover{background:var(--panel);}
+  .error{color:var(--danger);font-size:13px;margin-top:8px;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:24px;}
+  table{width:100%;border-collapse:collapse;font-size:14px;}
+  th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12px;font-weight:600;}
+  .badge.emergency{background:var(--danger-bg);color:var(--danger);}
+  .badge.waiting{background:var(--warn-bg);color:var(--warn);}
+  .badge.processed{background:var(--ok-bg);color:var(--ok);}
+  .section-title{font-size:15px;font-weight:600;margin:0 0 12px 0;}
+  .row-actions button{margin-top:0;}
+  .empty{color:var(--muted);font-size:13px;padding:10px 0;}
+  .patient-picker{margin-bottom:16px;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useCallback } = React;
+
+// Change this if your backend runs somewhere other than localhost:8080
+const API_BASE = "http://localhost:8080/api";
+
+function apiFetch(path, { method = "GET", token, body } = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = token;
+  return fetch(API_BASE + path, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  }).then(async (res) => {
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Request failed");
+    return data;
+  });
+}
+
+function Badge({ status }) {
+  const cls = status === "EMERGENCY" ? "emergency" : status === "WAITING" ? "waiting" : "processed";
+  return <span className={"badge " + cls}>{status}</span>;
+}
+
+function LoginPage({ onLogin }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const submit = (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+    apiFetch("/login", { method: "POST", body: { username, password } })
+      .then((data) => onLogin(data))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  };
+
+  return (
+    <div className="login-wrap">
+      <form className="card login-card" onSubmit={submit}>
+        <h2>Hospital Management</h2>
+        <p style={{ color: "var(--muted)", fontSize: 13, marginTop: -6 }}>
+          Sign in as Doctor or Staff
+        </p>
+        <label>Username</label>
+        <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="doctor1 or staff1" />
+        <label>Password</label>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        {error && <div className="error">{error}</div>}
+        <button type="submit" disabled={loading} style={{ width: "100%" }}>
+          {loading ? "Signing in..." : "Login"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function AddPatientForm({ token, onAdded }) {
+  const [form, setForm] = useState({ name: "", phone: "", dob: "", age: "", severity: "3" });
+  const [msg, setMsg] = useState("");
+
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+
+  const submit = (e) => {
+    e.preventDefault();
+    setMsg("");
+    apiFetch("/patients/add", {
+      method: "POST",
+      token,
+      body: { ...form, age: Number(form.age), severity: Number(form.severity) },
+    })
+      .then(() => {
+        setMsg("Patient added.");
+        setForm({ name: "", phone: "", dob: "", age: "", severity: "3" });
+        onAdded();
+      })
+      .catch((err) => setMsg(err.message));
+  };
+
+  return (
+    <div className="card">
+      <div className="section-title">Add Patient</div>
+      <form onSubmit={submit}>
+        <label>Full name</label>
+        <input required value={form.name} onChange={set("name")} />
+        <label>Phone</label>
+        <input required value={form.phone} onChange={set("phone")} />
+        <label>Date of birth</label>
+        <input type="date" value={form.dob} onChange={set("dob")} />
+        <label>Age</label>
+        <input required type="number" min="0" value={form.age} onChange={set("age")} />
+        <label>Severity</label>
+        <select value={form.severity} onChange={set("severity")}>
+          <option value="1">1 - Critical (Emergency)</option>
+          <option value="2">2 - Serious (Emergency)</option>
+          <option value="3">3 - Stable (Normal queue)</option>
+        </select>
+        <button type="submit">Add Patient</button>
+        {msg && <div style={{ fontSize: 13, marginTop: 8, color: "var(--muted)" }}>{msg}</div>}
+      </form>
+    </div>
+  );
+}
+
+function QueuesPanel({ token, refreshKey, onProcessed }) {
+  const [queues, setQueues] = useState({ outpatient: [], emergency: [] });
+  const [msg, setMsg] = useState("");
+
+  const load = useCallback(() => {
+    apiFetch("/patients/queue", { token }).then(setQueues).catch(() => {});
+  }, [token]);
+
+  useEffect(() => { load(); }, [load, refreshKey]);
+
+  const processNext = () => {
+    setMsg("");
+    apiFetch("/patients/process", { method: "POST", token })
+      .then((data) => {
+        setMsg(data.name ? `Now serving: ${data.name}` : "Queue is empty.");
+        load();
+        onProcessed();
+      })
+      .catch((err) => setMsg(err.message));
+  };
+
+  return (
+    <div className="card">
+      <div className="section-title">Live Queues</div>
+      <button onClick={processNext}>Process Next Patient</button>
+      {msg && <div style={{ fontSize: 13, marginTop: 8, color: "var(--muted)" }}>{msg}</div>}
+
+      <h4 style={{ marginBottom: 6, marginTop: 18 }}>Emergency (PriorityQueue by severity)</h4>
+      {queues.emergency.length === 0 ? (
+        <div className="empty">No emergency patients waiting.</div>
+      ) : (
+        <table>
+          <thead><tr><th>Name</th><th>Severity</th><th>Phone</th></tr></thead>
+          <tbody>
+            {queues.emergency.map((p) => (
+              <tr key={p.id}><td>{p.name}</td><td>{p.severity}</td><td>{p.phone}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+
+      <h4 style={{ marginBottom: 6, marginTop: 18 }}>Outpatient (FIFO Queue)</h4>
+      {queues.outpatient.length === 0 ? (
+        <div className="empty">No outpatients waiting.</div>
+      ) : (
+        <table>
+          <thead><tr><th>Name</th><th>Phone</th></tr></thead>
+          <tbody>
+            {queues.outpatient.map((p) => (
+              <tr key={p.id}><td>{p.name}</td><td>{p.phone}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function AllPatientsTable({ token, refreshKey, onSelect, selectable }) {
+  const [patients, setPatients] = useState([]);
+
+  useEffect(() => {
+    apiFetch("/patients/all", { token }).then(setPatients).catch(() => {});
+  }, [token, refreshKey]);
+
+  return (
+    <div className="card">
+      <div className="section-title">All Patients</div>
+      {patients.length === 0 ? (
+        <div className="empty">No patients yet.</div>
+      ) : (
+        <table>
+          <thead><tr><th>Name</th><th>Age</th><th>Status</th>{selectable && <th></th>}</tr></thead>
+          <tbody>
+            {patients.map((p) => (
+              <tr key={p.id}>
+                <td>{p.name}</td>
+                <td>{p.age}</td>
+                <td><Badge status={p.status} /></td>
+                {selectable && (
+                  <td className="row-actions">
+                    <button className="secondary" onClick={() => onSelect(p)}>Select</button>
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
+function PrescriptionsView({ token, patient }) {
+  const [list, setList] = useState([]);
+
+  useEffect(() => {
+    if (!patient) return;
+    apiFetch(`/prescriptions?patientId=${patient.id}`, { token }).then(setList).catch(() => {});
+  }, [token, patient]);
+
+  if (!patient) return <div className="card"><div className="empty">Select a patient to view prescriptions.</div></div>;
+
+  return (
+    <div className="card">
+      <div className="section-title">Prescriptions for {patient.name}</div>
+      {list.length === 0 ? (
+        <div className="empty">No prescriptions yet.</div>
+      ) : (
+        list.map((rx) => (
+          <div key={rx.id} style={{ borderBottom: "1px solid var(--border)", padding: "8px 0" }}>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{rx.medicine}</div>
+            <div style={{ fontSize: 13, color: "var(--muted)" }}>{rx.notes}</div>
+            <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 4 }}>
+              Dr. {rx.doctorName} &middot; {rx.createdAt}
+            </div>
+          </div>
+        ))
+      )}
+    </div>
+  );
+}
+
+function AddPrescriptionForm({ token, patient, onAdded }) {
+  const [medicine, setMedicine] = useState("");
+  const [notes, setNotes] = useState("");
+  const [msg, setMsg] = useState("");
+
+  if (!patient) return null;
+
+  const submit = (e) => {
+    e.preventDefault();
+    apiFetch("/prescriptions/add", {
+      method: "POST",
+      token,
+      body: { patientId: patient.id, medicine, notes },
+    })
+      .then(() => {
+        setMsg("Prescription saved.");
+        setMedicine("");
+        setNotes("");
+        onAdded();
+      })
+      .catch((err) => setMsg(err.message));
+  };
+
+  return (
+    <div className="card">
+      <div className="section-title">Add Prescription for {patient.name}</div>
+      <form onSubmit={submit}>
+        <label>Medicine</label>
+        <input required value={medicine} onChange={(e) => setMedicine(e.target.value)} />
+        <label>Notes</label>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <button type="submit">Save Prescription</button>
+        {msg && <div style={{ fontSize: 13, marginTop: 8, color: "var(--muted)" }}>{msg}</div>}
+      </form>
+    </div>
+  );
+}
+
+function StaffDashboard({ session }) {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const bump = () => setRefreshKey((k) => k + 1);
+
+  return (
+    <div className="grid2">
+      <div>
+        <AddPatientForm token={session.token} onAdded={bump} />
+        <QueuesPanel token={session.token} refreshKey={refreshKey} onProcessed={bump} />
+      </div>
+      <div>
+        <AllPatientsTable token={session.token} refreshKey={refreshKey} selectable={false} />
+      </div>
+    </div>
+  );
+}
+
+function DoctorDashboard({ session }) {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [selected, setSelected] = useState(null);
+  const bump = () => setRefreshKey((k) => k + 1);
+
+  return (
+    <div className="grid2">
+      <div>
+        <AllPatientsTable token={session.token} refreshKey={refreshKey} selectable={true} onSelect={setSelected} />
+      </div>
+      <div>
+        <AddPrescriptionForm token={session.token} patient={selected} onAdded={bump} />
+        <PrescriptionsView token={session.token} patient={selected} refreshKey={refreshKey} />
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [session, setSession] = useState(null);
+
+  if (!session) {
+    return <LoginPage onLogin={setSession} />;
+  }
+
+  return (
+    <div className="app">
+      <header>
+        <h1>Hospital Management System</h1>
+        <div className="who">
+          {session.name} &middot; {session.role}{" "}
+          <button className="secondary" style={{ marginLeft: 12 }} onClick={() => setSession(null)}>
+            Log out
+          </button>
+        </div>
+      </header>
+      <main>
+        {session.role === "STAFF" ? <StaffDashboard session={session} /> : <DoctorDashboard session={session} />}
+      </main>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
